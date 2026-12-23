@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RentDrive Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap">
+<style>
+/* Layout: dark navy sidebar + light work area. Overview first, then the approval queue, then tables. Amber is for actions. */
+:root {
+  --bg: #eef1f7; --surface: #ffffff; --fg: #0b1226; --muted: #5a647d; --line: #e1e6f0; --soft: #f5f7fb;
+  --accent: #ffb020; --accent-fg: #1b1300; --accent-text: #a35200;
+  --danger: #c23a3a; --good: #12805c; --warn: #a35200; --chip: #e9edf5;
+  --side: #0b1226; --side-fg: #c9d3ee; --side-line: #1c2745;
+  --shadow: 0 1px 2px rgba(11,18,38,.05), 0 8px 24px rgba(11,18,38,.06);
+  --font: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --display: "Sora", "Manrope", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070b16; --surface: #0f1730; --fg: #eef2ff; --muted: #8f9bba; --line: #1d2849; --soft: #0b1226;
+    --accent-text: #ffb84d; --danger: #ff7b7b; --good: #4ccf9f; --warn: #ffb84d; --chip: #1a2340;
+    --side: #050914; --side-line: #151e38; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 14.5px; line-height: 1.45; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -0.01em; }
+
+/* buttons + inputs */
+.btn { background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 800; }
+.btn:hover { filter: brightness(1.05); }
+.btn.dark { background: var(--fg); color: var(--bg); }
+.btn.ghost { background: transparent; color: var(--fg); border: 1.5px solid var(--line); }
+.btn.ghost:hover { background: var(--soft); }
+.btn.danger { background: transparent; color: var(--danger); border: 1.5px solid color-mix(in srgb, var(--danger) 55%, transparent); }
+.btn.small { padding: 7px 12px; font-size: 13px; border-radius: 8px; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+label.f { display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-size: 13px; color: var(--muted); }
+input { background: var(--soft); border: 1.5px solid var(--line); border-radius: 10px; padding: 11px 12px; font-size: 15px; width: 100%; min-width: 0; }
+.msg { margin: 10px 0 0; font-weight: 700; font-size: 14px; }
+.msg.err { color: var(--danger); }
+
+/* sign in */
+#login { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; }
+.brandpane { background: radial-gradient(120% 90% at 85% 10%, #26438a 0%, #0f1a3a 55%, #070b1a 100%); color: #fff; padding: 48px; display: flex; flex-direction: column; justify-content: space-between; }
+.logo { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 800; font-size: 22px; }
+.logo i { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); display: grid; place-items: center; color: var(--accent-fg); }
+.logo i svg { width: 20px; height: 20px; }
+.logo span { color: #ffcf70; }
+.brandpane h2 { font-size: 34px; line-height: 1.12; margin: 0 0 12px; max-width: 14ch; }
+.brandpane p { margin: 0; color: #b6c3e6; max-width: 38ch; }
+.brandpane small { color: #8a99c4; }
+.formpane { display: grid; place-items: center; padding: 32px 20px; }
+.formcard { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 16px; }
+.formcard h1 { margin: 0; font-size: 26px; }
+.sub { color: var(--muted); font-size: 13.5px; margin: 4px 0 0; }
+
+/* shell */
+.shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+.side { background: var(--side); color: var(--side-fg); padding: 20px 14px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; }
+.side .logo { color: #fff; padding: 0 8px; }
+.nav { display: flex; flex-direction: column; gap: 4px; }
+.nav button { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 10px; padding: 11px 12px; font-weight: 700; color: var(--side-fg); }
+.nav button svg { width: 20px; height: 20px; flex: none; opacity: .85; }
+.nav button:hover { background: rgba(255,255,255,.06); }
+.nav button[aria-selected="true"] { background: rgba(255,176,32,.14); color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
+.nav button[aria-selected="true"] svg { color: var(--accent); opacity: 1; }
+.count { margin-left: auto; background: var(--accent); color: var(--accent-fg); border-radius: 999px; font-size: 11px; font-weight: 800; padding: 1px 8px; }
+.me { margin-top: auto; border-top: 1px solid var(--side-line); padding: 14px 8px 0; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.me b { display: block; color: #fff; word-break: break-all; }
+.me .btn.ghost { color: var(--side-fg); border-color: var(--side-line); }
+.me .btn.ghost:hover { background: rgba(255,255,255,.06); }
+
+.main { min-width: 0; padding: 24px 28px 60px; display: flex; flex-direction: column; gap: 20px; }
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.top h1 { margin: 0; font-size: 24px; }
+.search { width: 280px; max-width: 100%; }
+.content { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+/* cards, tiles */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+.card.pad { padding: 18px; }
+.card h2 { margin: 0 0 4px; font-size: 16px; }
+.card .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.tile { padding: 16px 18px; display: flex; flex-direction: column; gap: 2px; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); }
+button.tile:hover { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); }
+.tile small { color: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .07em; }
+.tile b { font-family: var(--display); font-size: 32px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.tile span { color: var(--muted); font-size: 13px; font-weight: 600; }
+.tile.hot { background: linear-gradient(135deg, #0f1a3a, #1b2c5c); border-color: transparent; color: #fff; }
+.tile.hot small, .tile.hot span { color: #c3cff0; }
+.tile.hot b { color: #ffcf70; }
+.two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; }
+.link { background: none; border: 0; color: var(--accent-text); font-weight: 800; padding: 0; }
+
+/* chips */
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { border: 1.5px solid var(--line); background: var(--surface); border-radius: 999px; padding: 7px 14px; font-weight: 700; font-size: 13px; color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+/* tables */
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+table { width: 100%; border-collapse: collapse; min-width: 720px; }
+th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); background: var(--soft); padding: 11px 14px; font-weight: 800; white-space: nowrap; }
+td { padding: 12px 14px; border-top: 1px solid var(--line); vertical-align: middle; }
+tbody tr:hover td { background: color-mix(in srgb, var(--soft) 70%, transparent); }
+td.nowrap, th.nowrap { white-space: nowrap; }
+td.r, th.r { text-align: right; }
+.cell { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.thumb { width: 68px; aspect-ratio: 4 / 3; border-radius: 9px; background: var(--chip); overflow: hidden; flex: none; display: grid; place-items: center; color: var(--muted); font-size: 11px; font-weight: 700; padding: 0; border: 0; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+button.thumb { cursor: zoom-in; }
+.t1 { font-weight: 800; }
+.meta { color: var(--muted); font-size: 12.5px; }
+.price { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.acts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); white-space: nowrap; }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill.warn { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
+.pill.bad { background: color-mix(in srgb, var(--danger) 13%, transparent); color: var(--danger); }
+.pill.grey { background: var(--chip); color: var(--muted); }
+.sel { user-select: all; }
+
+/* approval queue */
+.queue { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+.review { overflow: hidden; display: flex; flex-direction: column; }
+.review .cover { position: relative; aspect-ratio: 16 / 10; background: var(--chip); border: 0; padding: 0; cursor: zoom-in; display: block; width: 100%; }
+.review .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.review .cover .nophoto { height: 100%; display: grid; place-items: center; color: var(--muted); font-weight: 700; }
+.review .cover .tag { position: absolute; left: 12px; bottom: 12px; background: rgba(8,13,31,.75); color: #fff; padding: 6px 12px; border-radius: 999px; font-family: var(--display); font-weight: 800; }
+.review .body { padding: 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.review h3 { margin: 0; font-size: 18px; }
+.review .more { display: flex; gap: 6px; flex-wrap: wrap; }
+.review .more .thumb { width: 56px; }
+.review .own { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+.review .own b { display: block; }
+.review .foot { display: flex; gap: 8px; margin-top: auto; }
+.review .foot .btn { flex: 1; }
+.empty { text-align: center; color: var(--muted); padding: 44px 16px; font-weight: 600; }
+.empty b { display: block; color: var(--fg); font-family: var(--display); font-size: 17px; margin-bottom: 4px; }
+
+/* lightbox + toast */
+#lightbox { position: fixed; inset: 0; background: rgba(5,9,20,.86); z-index: 50; display: grid; place-items: center; padding: 24px; cursor: zoom-out; }
+#lightbox img { max-width: 100%; max-height: 100%; border-radius: 12px; }
+#toast { position: fixed; right: 20px; bottom: 20px; z-index: 60; background: var(--fg); color: var(--bg); padding: 11px 16px; border-radius: 12px; font-weight: 700; box-shadow: var(--shadow); max-width: calc(100vw - 40px); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .content > * { animation: rise .3s ease-out both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+}
+@media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .two { grid-template-columns: 1fr; } }
+@media (max-width: 860px) {
+  #login { grid-template-columns: minmax(0, 1fr); } .brandpane { display: none; }
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px; gap: 10px; }
+  .nav { flex-direction: row; overflow-x: auto; flex: 1 1 100%; order: 3; }
+  .nav button { width: auto; white-space: nowrap; }
+  .me { margin: 0 0 0 auto; border: 0; padding: 0; flex-direction: row; align-items: center; }
+  .me span { display: none; }
+  .main { padding: 18px 14px 48px; }
+}
+</style>
+</head>
+<body>
+
+<section id="login" hidden>
+  <div class="brandpane">
+    <div class="logo"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 15 1.6-5.1A2 2 0 0 1 8.5 8.5h7a2 2 0 0 1 1.9 1.4L19 15"/><rect x="3" y="15" width="18" height="5" rx="1.8"/><path d="M7 17.5h.01M17 17.5h.01"/></svg></i><b>Rent<span>Drive</span></b></div>
+    <div>
+      <h2>Run the marketplace from one place.</h2>
+      <p>Approve new cars, follow bookings and look after owners and renters.</p>
+    </div>
+    <small>Matrolane Proprietary Limited</small>
+  </div>
+  <div class="formpane">
+    <form id="loginForm" class="formcard">
+      <div>
+        <h1>Staff sign in</h1>
+        <p class="sub">Use the admin email you set up in Firebase.</p>
+      </div>
+      <label class="f" for="email">Email<input id="email" type="email" autocomplete="username" required></label>
+      <label class="f" for="password">Password<input id="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn" id="loginBtn" type="submit">Sign in</button>
+      <p class="msg err" id="loginMsg" role="alert" hidden></p>
+    </form>
+  </div>
+</section>
+
+<div id="dash" class="shell" hidden>
+  <aside class="side">
+    <div class="logo"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 15 1.6-5.1A2 2 0 0 1 8.5 8.5h7a2 2 0 0 1 1.9 1.4L19 15"/><rect x="3" y="15" width="18" height="5" rx="1.8"/><path d="M7 17.5h.01M17 17.5h.01"/></svg></i><b>Rent<span>Drive</span></b></div>
+    <nav class="nav" role="tablist" aria-label="Sections">
+      <button data-tab="overview" role="tab" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Overview</button>
+      <button data-tab="approve" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.6 2.6L16 9.5"/></svg>To approve<span class="count" id="pendCount" hidden></span></button>
+      <button data-tab="cars" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 15 1.6-5.1A2 2 0 0 1 8.5 8.5h7a2 2 0 0 1 1.9 1.4L19 15"/><rect x="3" y="15" width="18" height="5" rx="1.8"/><path d="M7 17.5h.01M17 17.5h.01"/></svg>All cars</button>
+      <button data-tab="bookings" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4.5" width="16" height="16" rx="3"/><path d="M8 3v3M16 3v3M8 11h8M8 15h5"/></svg>Bookings</button>
+      <button data-tab="users" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.7 3.3-5.5 6.5-5.5s5.9 1.8 6.5 5.5"/><path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14.8c2 .6 3.2 2.3 3.5 5.2"/></svg>Users</button>
+    </nav>
+    <div class="me">
+      <div><span>Signed in as</span><b id="who"></b></div>
+      <button class="btn ghost small" id="outBtn">Sign out</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <div>
+        <h1 id="title">Overview</h1>
+        <p class="sub" id="subtitle"></p>
+      </div>
+      <input class="search" id="q" type="search" placeholder="Search" aria-label="Search" autocomplete="off" hidden>
+    </header>
+    <div class="content" id="pane"></div>
+  </div>
+</div>
+
+<div id="lightbox" hidden><img alt=""></div>
+<div id="toast" role="status" hidden></div>
+<p class="msg err" id="fatal" role="alert" hidden style="padding:0 20px"></p>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+(function () {
+  var FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBB11MCIy6jaaVyAssl3PutSJbM7olpCOg",
+    authDomain: "matrolane-rentdrive.firebaseapp.com",
+    projectId: "matrolane-rentdrive",
+    storageBucket: "matrolane-rentdrive.firebasestorage.app",
+    messagingSenderId: "864975588378",
+    appId: "1:864975588378:web:5858e13ff73b5f6c9195a3"
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function say(el, text, kind) { el.textContent = text; el.className = "msg" + (kind ? " " + kind : ""); el.hidden = !text; }
+  function thumb(url, w) { return String(url).replace("/upload/", "/upload/w_" + w + ",q_auto,f_auto/"); }
+  function money(n) { return "P" + Number(n || 0).toLocaleString("en-US"); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parseDay(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function dayKeys(from, to) { var out = [], d = parseDay(from), end = parseDay(to); while (d < end) { out.push(iso(d)); d.setDate(d.getDate() + 1); } return out; }
+  function niceDay(s) { try { return parseDay(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); } catch (e) { return s || ""; } }
+  function when(t) { return t && t.toDate ? t.toDate().toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; }
+  function newest(a, b) { var x = a.createdAt && a.createdAt.seconds || 0, y = b.createdAt && b.createdAt.seconds || 0; return y - x; }
+  var toastTimer = null;
+  function toast(msg) { var t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 2600); }
+
+  if (typeof firebase === "undefined") {
+    say($("fatal"), "Could not load Firebase. Check your internet connection and reload this page.", "err");
+    return;
+  }
+  firebase.initializeApp(FIREBASE_CONFIG);
+  var auth = firebase.auth(), db = firebase.firestore();
+
+  var cars = [], bookings = [], users = [], usersById = {};
+  var tab = "overview", fs = "all", q = "", pending = null, unsubs = [];
+
+  function stop() { unsubs.forEach(function (u) { u(); }); unsubs = []; }
+  function watch(name, assign) {
+    unsubs.push(db.collection(name).onSnapshot(function (snap) {
+      assign(snap.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; })); draw();
+    }, function (err) { say($("fatal"), "Could not load " + name + ": " + err.message + " (check the admin email in your Firestore rules)", "err"); }));
+  }
+
+  /* ---------- sign in ---------- */
+  auth.onAuthStateChanged(function (user) {
+    stop();
+    if (user) {
+      $("who").textContent = user.email;
+      $("login").hidden = true; $("dash").hidden = false; say($("fatal"), "");
+      watch("cars", function (a) { cars = a.sort(newest); });
+      watch("bookings", function (a) { bookings = a.sort(newest); });
+      watch("users", function (a) { users = a; usersById = {}; a.forEach(function (u) { usersById[u.id] = u; }); });
+    } else { $("dash").hidden = true; $("login").hidden = false; }
+  });
+  $("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault(); $("loginBtn").disabled = true; say($("loginMsg"), "");
+    auth.signInWithEmailAndPassword($("email").value.trim(), $("password").value).catch(function (err) {
+      var bad = ["auth/invalid-credential", "auth/wrong-password", "auth/user-not-found", "auth/invalid-email"];
+      say($("loginMsg"), bad.indexOf(err.code) > -1 ? "Wrong email or password." : "Could not sign in: " + err.message, "err");
+    }).then(function () { $("loginBtn").disabled = false; });
+  });
+  $("outBtn").addEventListener("click", function () { auth.signOut(); });
+
+  /* ---------- navigation ---------- */
+  function go(name) {
+    tab = name; fs = "all"; q = ""; pending = null; $("q").value = "";
+    Array.prototype.forEach.call(document.querySelectorAll(".nav button"), function (x) { x.setAttribute("aria-selected", x.dataset.tab === name); });
+    draw();
+    window.scrollTo(0, 0);
+  }
+  document.querySelector(".nav").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) go(b.dataset.tab); });
+  $("q").addEventListener("input", function () { q = this.value.trim().toLowerCase(); drawBody(); });
+
+  /* ---------- helpers for drawing ---------- */
+  var CAR_PILL = { pending: ["Waiting for approval", "warn"], approved: ["Live", ""], rejected: ["Not approved", "bad"] };
+  var BK_PILL = { pending: ["Pending", "warn"], confirmed: ["Confirmed", ""], declined: ["Declined", "bad"], cancelled: ["Cancelled", "bad"] };
+  function ownerName(id, fallback) {
+    var u = usersById[id]; if (!u) return fallback || "Unknown owner";
+    return u.type === "company" && u.companyName ? u.companyName : u.name;
+  }
+  function ownerContact(id) {
+    var u = usersById[id]; if (!u) return "";
+    return u.name + " · " + u.phone + " · " + u.email;
+  }
+  function pillHtml(map, key) { var s = map[key] || ["Old record", "grey"]; return '<span class="pill ' + s[1] + '">' + esc(s[0]) + '</span>'; }
+  function specLine(c) { return [c.cat, (c.seats || "?") + " seats", c.fuel, c.transmission, c.city].filter(Boolean).join(" · "); }
+  function thumbBtn(c) {
+    var u = c.photos && c.photos[0];
+    return u ? '<button class="thumb" data-zoom="' + esc(u) + '" aria-label="View photo"><img src="' + esc(thumb(u, 200)) + '" alt=""></button>' : '<div class="thumb">No photo</div>';
+  }
+  function match(parts) { return !q || parts.join(" ").toLowerCase().indexOf(q) > -1; }
+  function chips(list) {
+    return '<div class="chips" role="group">' + list.map(function (c) {
+      return '<button class="chip" data-fs="' + c[0] + '" aria-pressed="' + (fs === c[0]) + '">' + c[1] + (c[2] != null ? " (" + c[2] + ")" : "") + '</button>';
+    }).join("") + '</div>';
+  }
+  function emptyBox(title, text) { return '<div class="card empty"><b>' + title + '</b>' + text + '</div>'; }
+  function carActions(c) {
+    if (pending === "car:" + c.id) return '<button class="btn danger small" data-rm-yes="' + c.id + '">Yes, delete</button><button class="btn ghost small" data-no="1">Keep</button>';
+    var a = "";
+    if (c.status === "pending" || c.status === "rejected") a += '<button class="btn small" data-approve="' + c.id + '">Approve</button>';
+    if (c.status === "pending") a += '<button class="btn ghost small" data-reject="' + c.id + '">Reject</button>';
+    if (c.status === "approved") a += '<button class="btn ghost small" data-reject="' + c.id + '">Take down</button>';
+    return a + '<button class="btn danger small" data-rm="' + c.id + '">Delete</button>';
+  }
+  function bkActions(b) {
+    if (pending === "bk:" + b.id) return '<button class="btn danger small" data-bk-yes="' + b.id + '">Yes, cancel booking</button><button class="btn ghost small" data-no="1">Keep</button>';
+    if (b.status === "pending" || b.status === "confirmed") return '<button class="btn danger small" data-bk="' + b.id + '">Cancel booking</button>';
+    return "";
+  }
+
+  /* ---------- views ---------- */
+  function overview() {
+    var wait = cars.filter(function (c) { return c.status === "pending"; });
+    var live = cars.filter(function (c) { return c.status === "approved"; });
+    var act = bookings.filter(function (b) { return b.status === "pending" || b.status === "confirmed"; });
+    var conf = bookings.filter(function (b) { return b.status === "confirmed"; });
+    var value = conf.reduce(function (a, b) { return a + (Number(b.total) || 0); }, 0);
+    var owners = {}; cars.forEach(function (c) { if (c.ownerId) owners[c.ownerId] = 1; });
+    var tiles = '<div class="tiles">' +
+      '<button class="tile hot" data-go="approve"><small>Waiting for approval</small><b>' + wait.length + '</b><span>' + (wait.length ? "Review now" : "All caught up") + '</span></button>' +
+      '<button class="tile" data-go="cars"><small>Live cars</small><b>' + live.length + '</b><span>' + cars.length + ' listed in total</span></button>' +
+      '<button class="tile" data-go="bookings"><small>Active bookings</small><b>' + act.length + '</b><span>' + (value ? money(value) + " confirmed value" : "Pending and confirmed") + '</span></button>' +
+      '<button class="tile" data-go="users"><small>Users</small><b>' + users.length + '</b><span>' + Object.keys(owners).length + ' with cars</span></button></div>';
+    var queue = wait.slice(0, 4).map(function (c) {
+      return '<tr><td><div class="cell">' + thumbBtn(c) + '<div style="min-width:0"><div class="t1">' + esc(c.name) + '</div><div class="meta">' + esc(ownerName(c.ownerId, c.ownerName)) + ' · ' + money(c.rate) + '/day</div></div></div></td>' +
+        '<td class="r"><div class="acts"><button class="btn small" data-approve="' + c.id + '">Approve</button><button class="btn ghost small" data-go="approve">Review</button></div></td></tr>';
+    }).join("");
+    var latest = bookings.slice(0, 6).map(function (b) {
+      return '<tr><td><div class="t1">' + esc(b.carName) + '</div><div class="meta">' + esc(b.renterName || b.name || "Renter") + ' · ' + niceDay(b.from) + '</div></td><td class="price r">' + money(b.total) + '</td><td class="r">' + pillHtml(BK_PILL, b.status) + '</td></tr>';
+    }).join("");
+    return tiles + '<div class="two">' +
+      '<section class="card pad"><div class="head"><h2>Needs approval</h2>' + (wait.length > 4 ? '<button class="link" data-go="approve">See all ' + wait.length + '</button>' : '') + '</div>' +
+      (queue ? '<table style="min-width:0"><tbody>' + queue + '</tbody></table>' : '<p class="meta" style="margin:8px 0 0">Nothing waiting. New listings show up here.</p>') + '</section>' +
+      '<section class="card pad"><div class="head"><h2>Latest bookings</h2>' + (bookings.length > 6 ? '<button class="link" data-go="bookings">See all</button>' : '') + '</div>' +
+      (latest ? '<table style="min-width:0"><tbody>' + latest + '</tbody></table>' : '<p class="meta" style="margin:8px 0 0">No bookings yet.</p>') + '</section></div>';
+  }
+  function approveView() {
+    var wait = cars.filter(function (c) { return c.status === "pending" && match([c.name, c.city, ownerName(c.ownerId, c.ownerName)]); });
+    if (!wait.length) return emptyBox("Nothing waiting", "New listings appear here for approval.");
+    return '<div class="queue">' + wait.map(function (c) {
+      var photos = c.photos || [];
+      var cover = photos[0] ? '<button class="cover" data-zoom="' + esc(photos[0]) + '" aria-label="View photo"><img src="' + esc(thumb(photos[0], 700)) + '" alt=""><span class="tag">' + money(c.rate) + '/day</span></button>'
+        : '<div class="cover"><div class="nophoto">No photo</div><span class="tag">' + money(c.rate) + '/day</span></div>';
+      var more = photos.slice(1, 7).map(function (u) { return '<button class="thumb" data-zoom="' + esc(u) + '" aria-label="View photo"><img src="' + esc(thumb(u, 160)) + '" alt=""></button>'; }).join("");
+      return '<article class="card review">' + cover + '<div class="body"><div><h3>' + esc(c.name) + '</h3><div class="meta">' + esc(specLine(c)) + '</div></div>' +
+        (more ? '<div class="more">' + more + '</div>' : '') +
+        '<div class="own"><b>' + esc(ownerName(c.ownerId, c.ownerName)) + '</b>' + esc(ownerContact(c.ownerId)) + (when(c.createdAt) ? '<div class="meta">Submitted ' + esc(when(c.createdAt)) + '</div>' : '') + '</div>' +
+        '<div class="foot"><button class="btn" data-approve="' + c.id + '">Approve</button><button class="btn ghost" data-reject="' + c.id + '">Reject</button></div></div></article>';
+    }).join("") + '</div>';
+  }
+  function carsView() {
+    var n = { all: cars.length, approved: 0, pending: 0, rejected: 0 };
+    cars.forEach(function (c) { if (n[c.status] != null) n[c.status]++; });
+    var list = cars.filter(function (c) { return (fs === "all" || c.status === fs) && match([c.name, c.cat, c.city, ownerName(c.ownerId, c.ownerName)]); });
+    var rows = list.map(function (c) {
+      return '<tr><td><div class="cell">' + thumbBtn(c) + '<div style="min-width:0"><div class="t1">' + esc(c.name) + '</div><div class="meta">' + esc(specLine(c)) + '</div></div></div></td>' +
+        '<td><div class="t1" style="font-weight:700">' + esc(ownerName(c.ownerId, c.ownerName)) + '</div><div class="meta">' + esc(usersById[c.ownerId] ? usersById[c.ownerId].phone : "") + '</div></td>' +
+        '<td class="price">' + money(c.rate) + '<span class="meta">/day</span></td><td class="nowrap">' + pillHtml(CAR_PILL, c.status) + '</td>' +
+        '<td class="r"><div class="acts">' + carActions(c) + '</div></td></tr>';
+    }).join("");
+    return chips([["all", "All", n.all], ["approved", "Live", n.approved], ["pending", "Waiting", n.pending], ["rejected", "Not approved", n.rejected]]) +
+      (rows ? '<div class="tablewrap"><table><thead><tr><th>Car</th><th>Owner</th><th>Price</th><th>Status</th><th class="r">Actions</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : emptyBox("No cars found", "Try another filter or search."));
+  }
+  function bookingsView() {
+    var n = { all: bookings.length };
+    bookings.forEach(function (b) { n[b.status] = (n[b.status] || 0) + 1; });
+    var list = bookings.filter(function (b) { return (fs === "all" || b.status === fs) && match([b.carName, b.renterName, b.name, b.renterPhone, ownerName(b.ownerId)]); });
+    var rows = list.map(function (b) {
+      return '<tr><td><div class="t1">' + esc(b.carName) + '</div><div class="meta">' + (when(b.createdAt) ? "Requested " + esc(when(b.createdAt)) : "") + '</div></td>' +
+        '<td><div class="t1" style="font-weight:700">' + esc(b.renterName || b.name) + '</div><div class="meta sel">' + esc(b.renterPhone || b.phone) + '</div></td>' +
+        '<td>' + esc(b.ownerId ? ownerName(b.ownerId) : "") + '</td>' +
+        '<td class="nowrap">' + niceDay(b.from) + ' to ' + niceDay(b.to) + '<div class="meta">' + (b.days || "?") + ' day(s)</div></td>' +
+        '<td class="price">' + money(b.total) + '</td><td class="nowrap">' + pillHtml(BK_PILL, b.status) + '</td>' +
+        '<td class="r"><div class="acts">' + bkActions(b) + '</div></td></tr>';
+    }).join("");
+    return chips([["all", "All", n.all], ["pending", "Pending", n.pending || 0], ["confirmed", "Confirmed", n.confirmed || 0], ["declined", "Declined", n.declined || 0], ["cancelled", "Cancelled", n.cancelled || 0]]) +
+      (rows ? '<div class="tablewrap"><table><thead><tr><th>Car</th><th>Renter</th><th>Owner</th><th>Dates</th><th>Total</th><th>Status</th><th class="r">Actions</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : emptyBox("No bookings found", "Bookings appear here as renters send requests."));
+  }
+  function usersView() {
+    var n = { all: users.length, individual: 0, company: 0 };
+    users.forEach(function (u) { if (n[u.type] != null) n[u.type]++; });
+    var list = users.filter(function (u) { return (fs === "all" || u.type === fs) && match([u.name, u.companyName, u.email, u.phone]); });
+    var rows = list.map(function (u) {
+      var mine = cars.filter(function (c) { return c.ownerId === u.id; }).length;
+      return '<tr><td><div class="t1">' + esc(u.type === "company" && u.companyName ? u.companyName : u.name) + '</div><div class="meta">' + esc(u.type === "company" ? u.name : "") + '</div></td>' +
+        '<td class="nowrap"><span class="pill grey">' + esc(u.type || "individual") + '</span></td><td class="sel">' + esc(u.phone) + '</td><td class="sel">' + esc(u.email) + '</td><td class="r nowrap">' + mine + (mine === 1 ? " car" : " cars") + '</td></tr>';
+    }).join("");
+    return chips([["all", "All", n.all], ["individual", "Individuals", n.individual], ["company", "Companies", n.company]]) +
+      (rows ? '<div class="tablewrap"><table><thead><tr><th>Name</th><th>Type</th><th>Phone</th><th>Email</th><th class="r">Cars</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : emptyBox("No users found", "People appear here after they create an account."));
+  }
+
+  var TITLES = { overview: "Overview", approve: "To approve", cars: "All cars", bookings: "Bookings", users: "Users" };
+  function drawBody() {
+    var html = tab === "overview" ? overview() : tab === "approve" ? approveView() : tab === "cars" ? carsView() : tab === "bookings" ? bookingsView() : usersView();
+    var y = window.scrollY;
+    $("pane").innerHTML = html;
+    window.scrollTo(0, y);
+  }
+  function draw() {
+    var wait = cars.filter(function (c) { return c.status === "pending"; });
+    $("pendCount").textContent = wait.length; $("pendCount").hidden = !wait.length;
+    $("title").textContent = TITLES[tab];
+    $("subtitle").textContent = tab === "overview" ? "What needs your attention today" : tab === "approve" ? wait.length + (wait.length === 1 ? " car is waiting for review" : " cars are waiting for review")
+      : tab === "cars" ? cars.length + " cars listed" : tab === "bookings" ? bookings.length + " bookings" : users.length + " users";
+    $("q").hidden = tab === "overview";
+    drawBody();
+  }
+
+  /* ---------- actions ---------- */
+  function fail(prefix) { return function (err) { say($("fatal"), prefix + err.message, "err"); }; }
+  function carName(id) { var c = cars.filter(function (x) { return x.id === id; })[0]; return c ? c.name : "car"; }
+  $("pane").addEventListener("click", function (e) {
+    var t = e.target.closest("button"); if (!t) return; var d = t.dataset;
+    if (d.go) go(d.go);
+    else if (d.fs) { fs = d.fs; pending = null; drawBody(); }
+    else if (d.zoom) { $("lightbox").querySelector("img").src = thumb(d.zoom, 1400); $("lightbox").hidden = false; }
+    else if (d.approve) db.collection("cars").doc(d.approve).update({ status: "approved" }).then(function () { toast("Approved " + carName(d.approve)); }).catch(fail("Could not approve: "));
+    else if (d.reject) db.collection("cars").doc(d.reject).update({ status: "rejected" }).then(function () { toast("Updated " + carName(d.reject)); }).catch(fail("Could not update: "));
+    else if (d.rm) { pending = "car:" + d.rm; drawBody(); }
+    else if (d.rmYes) { pending = null; db.collection("cars").doc(d.rmYes).delete().then(function () { toast("Car deleted"); }).catch(fail("Could not delete: ")); }
+    else if (d.bk) { pending = "bk:" + d.bk; drawBody(); }
+    else if (d.no) { pending = null; drawBody(); }
+    else if (d.bkYes) {
+      var b = bookings.filter(function (x) { return x.id === d.bkYes; })[0]; pending = null; if (!b) return;
+      var batch = db.batch();
+      batch.update(db.collection("bookings").doc(b.id), { status: "cancelled" });
+      if (b.carId && b.from && b.to) dayKeys(b.from, b.to).forEach(function (k) { batch.delete(db.collection("busy").doc(b.carId + "_" + k)); });
+      batch.commit().then(function () { toast("Booking cancelled"); }).catch(fail("Could not cancel: "));
+    }
+  });
+  $("lightbox").addEventListener("click", function () { this.hidden = true; });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") $("lightbox").hidden = true; });
+})();
+</script>
+</body>
+</html>
